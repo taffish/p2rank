@@ -1,154 +1,30 @@
-# p2rank
+# P2Rank
 
-`p2rank` packages P2Rank for TAFFISH.
+P2Rank predicts and ranks potential ligand-binding sites in protein structures.
 
-Package identity:
+> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
 
-- name: `p2rank`
-- command: `taf-p2rank`
-- kind: `tool`
-- version: `2.5.1-r3`
-- license: Apache-2.0
-- upstream: <https://github.com/rdk/p2rank>
+**TAFFISH Tool** · `p2rank` · `2.5.1-r3` · [Upstream](https://github.com/rdk/p2rank) · [TAFFISH Hub](https://taffish.github.io/en/apps/p2rank/2.5.1-r3/)
 
-## What This App Packages
+**[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
-P2Rank is a command-line program for predicting protein ligand-binding sites
-from PDB, mmCIF, BinaryCIF, and compressed structure files. The default
-upstream command is `prank`.
+## Installation
 
-The image contains the upstream P2Rank 2.5.1 binary release, OpenJDK 17, all
-models and configuration profiles shipped in that release, and Fpocket 4.2.3
-for the upstream `prank fpocket-rescore` workflow.
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
 
-## Same-Upstream Backend Repair
-
-Release `2.5.1-r3` is a same-upstream successor to the immutable
-`2.5.1-r2` release. Release r2 fixed the original read-only-SIF failure: in
-the r1 image, BioJava rejected
-`/opt/p2rank/cache` because the image root was not writable, silently changed
-its cache root to `/tmp`, and then tried to download common chemical
-components. The old prediction smoke also lacked fail-fast shell semantics, so
-a missing output could be hidden by its final cleanup command.
-
-The container launcher copies the 56 reduced BioJava definitions from the
-read-only image into a unique writable directory under `/tmp`, sets both the
-environment variables and Java system properties to that directory, and then
-executes the unmodified upstream launcher. The smoke paths now preserve command
-status, assert non-empty outputs, reject download errors, and replay bounded
-logs on failure.
-
-Release r3 replaces r2's invalid-cache sentinel with a host-side wrapper
-preflight. An explicit cache path is checked, physically resolved, and rejected
-with exit 64 before Docker, Podman, or Apptainer starts; valid paths retain the
-same narrow read-write bind and normal execution behavior.
-
-## Scope
-
-This app supports:
-
-- `prank predict` on individual structures and P2Rank dataset files.
-- `prank rescore`, `fpocket-rescore`, `eval-predict`, and
-  `eval-rescore`.
-- The upstream `default`, `alphafold`, `default_rescore`,
-  `rescore_2024`, and conservation-oriented profiles.
-- Optional persistence of BioJava's on-demand chemical-component cache through
-  an app-managed host bind.
-
-This app does not:
-
-- Package a desktop viewer. PyMOL and ChimeraX are optional upstream viewers
-  for generated `.pml` and `.cxc` scripts.
-- Package PrankWeb; that is a separate companion web service.
-- Package P2Rank's source-training environment or provide a general interface
-  for project-specific trained models.
-- Replace the dedicated full `taf-fpocket` app.
-
-## Container Contents
-
-- `prank`: app launcher followed by the unmodified P2Rank 2.5.1 launcher.
-- `fpocket`: Fpocket 4.2.3 helper for `prank fpocket-rescore`.
-- `java`: OpenJDK 17 runtime.
-- `/opt/p2rank/models`: six upstream model directories plus score transforms.
-- `/opt/p2rank/config`: upstream configuration profiles.
-- `/opt/p2rank/cache/chemcomp`: 56 read-only reduced BioJava definitions.
-- `taffish-p2rank-smoke`: packaging smoke helper used by the Index contract.
-
-## Usage
-
-Show upstream version and help:
+Container platforms: `linux/amd64`.
 
 ```sh
-taf-p2rank -- -v
-taf-p2rank prank help
+taf update
+taf install p2rank 2.5.1-r3
 ```
 
-Predict pockets for one structure:
+## Data and Databases
 
-```sh
-taf-p2rank prank predict -f protein.pdb -threads 4 -visualizations 0 -o p2rank_out
-```
+<details>
+<summary>Resources, Databases, and Platform</summary>
 
-Use the AlphaFold profile:
-
-```sh
-taf-p2rank prank predict -f alphafold_model.cif -c alphafold -o alphafold_out
-```
-
-Run Fpocket and rescore its pockets:
-
-```sh
-taf-p2rank prank fpocket-rescore proteins.ds -fpocket_keep_output 0 -o fpocket_rescore_out
-```
-
-## Backend Usage and Capability Matrix
-
-| Capability | Docker | Podman | Apptainer | Validation and boundary |
-| --- | --- | --- | --- | --- |
-| Standard CLI and bundled models | `TAFFISH_CONTAINER_BACKEND=docker taf-p2rank prank predict ...` | `TAFFISH_CONTAINER_BACKEND=podman taf-p2rank prank predict ...` | `TAFFISH_CONTAINER_BACKEND=apptainer taf-p2rank prank predict ...` | Exact normal/read-only-root smoke and native Linux wrapper paths passed for r3. |
-| Optional writable chemcomp cache | `TAFFISH_P2RANK_CHEMCOMP_CACHE_PATH=/absolute/cache TAFFISH_CONTAINER_BACKEND=docker taf-p2rank ...` | Same with `podman` | Same with `apptainer` | `src/main.taf` emits an actual read-write bind to `/p2rank-cache`; the path must already exist and be writable. Docker runs as the invoking host UID/GID so cache files remain user-owned. |
-| `linux/amd64` image | Native on amd64; app-encoded emulation on arm64 | Native on amd64; app-encoded emulation on arm64 | Native amd64 host required | Fpocket is the architecture-limiting component. Use Docker or Podman emulation on an arm64 host. |
-| Writable executable temporary space | Standard container `/tmp` | Standard container `/tmp` | Standard SIF `/tmp` | Required for the chemcomp working copy and Java zstd native extraction; a site `noexec` policy on `/tmp` is incompatible. |
-
-The Docker/Podman `--platform linux/amd64` requirement is encoded in
-`src/main.taf`; users should not repeat it in global run arguments. Docker also
-runs the container process as the invoking host UID/GID to avoid root-owned
-files in persistent output and cache binds.
-
-## Command Mode
-
-Automatic command mode remains available for packaged executables, so a
-non-option first token is interpreted as an executable name. Use the explicit
-upstream executable for P2Rank subcommands, for example
-`taf-p2rank prank predict ...`; bare `taf-p2rank predict ...` would look for a
-separate executable named `predict` and is not a supported invocation.
-
-Use `taf-p2rank -- -v` for an option-leading argument to the default command.
-Use `taf-p2rank prank help` for explicit upstream help. The `--` separator
-does not turn a P2Rank subcommand into a wrapper option.
-
-## Inputs
-
-| Input | Meaning | Notes |
-| --- | --- | --- |
-| PDB/mmCIF/BCIF structure | Protein structure for prediction | `.gz` and `.zst` compressed inputs are supported upstream. |
-| P2Rank dataset file | List of structures or prediction/protein pairs | See the upstream dataset-file-format manual. |
-| Fpocket predictions | Existing pockets for rescoring | `fpocket-rescore` can create them with the bundled helper. |
-| Custom config | P2Rank parameter overrides | Pass a file with `-c path/to/config.groovy`. |
-
-## Output Notes
-
-Prediction writes `*_predictions.csv` and `*_residues.csv`. Rescoring
-writes `*_rescored.csv` and prediction-compatible pocket tables. Unless
-`-visualizations 0` is used, P2Rank also writes visualization scripts and SAS
-point data.
-
-P2Rank writes to the `-o` directory. Keep that directory in the wrapper's
-bound working directory so the result persists on the host.
-
-## Resources, Databases, and Platform
-
-### Bundled models
+#### Bundled models
 
 The upstream release asset contains all six model directories used by the
 packaged profiles. They occupy about 199 MiB and are covered by the pinned
@@ -156,7 +32,7 @@ P2Rank release SHA256. They are immutable image content, require no runtime
 download, and need no host model mount. Training outputs are project-specific
 inputs and are outside this runtime app's supported surface.
 
-### Chemical-component definitions
+#### Chemical-component definitions
 
 Normal offline prediction uses 56 reduced definitions extracted from the
 pinned BioJava jar. The image copy stays read-only; every `prank` process
@@ -189,7 +65,7 @@ exit from wrapper preflight before a container backend is invoked.
 On Docker, seeded and newly downloaded cache files retain the invoking user's
 UID/GID instead of becoming root-owned host files.
 
-### Runtime write map
+#### Runtime write map
 
 | Path | Writer | Lifetime |
 | --- | --- | --- |
@@ -200,7 +76,197 @@ UID/GID instead of becoming root-owned host files.
 
 No runtime path writes to `/opt`, `/usr`, or another image-root directory.
 
-## GUI and Companion Boundary
+</details>
+
+## Quick Start
+
+Use a local PDB structure (`protein.pdb`) and a fresh `p2rank_out/` path.
+
+```sh
+taf-p2rank-v2.5.1-r3 prank predict -f protein.pdb -threads 4 -visualizations 0 -o p2rank_out
+```
+
+Check `p2rank_out/` for `*_predictions.csv` and `*_residues.csv`; visualization files are disabled.
+
+## Usage
+
+Show upstream version and help:
+
+```sh
+taf-p2rank -- -v
+taf-p2rank prank help
+```
+
+Predict pockets for one structure:
+
+```sh
+taf-p2rank prank predict -f protein.pdb -threads 4 -visualizations 0 -o p2rank_out
+```
+
+Use the AlphaFold profile:
+
+```sh
+taf-p2rank prank predict -f alphafold_model.cif -c alphafold -o alphafold_out
+```
+
+Run Fpocket and rescore its pockets:
+
+```sh
+taf-p2rank prank fpocket-rescore proteins.ds -fpocket_keep_output 0 -o fpocket_rescore_out
+```
+
+### Backend Usage and Capability Matrix
+
+| Capability | Docker | Podman | Apptainer | Validation and boundary |
+| --- | --- | --- | --- | --- |
+| Standard CLI and bundled models | `TAFFISH_CONTAINER_BACKEND=docker taf-p2rank prank predict ...` | `TAFFISH_CONTAINER_BACKEND=podman taf-p2rank prank predict ...` | `TAFFISH_CONTAINER_BACKEND=apptainer taf-p2rank prank predict ...` | Exact normal/read-only-root smoke and native Linux wrapper paths passed for r3. |
+| Optional writable chemcomp cache | `TAFFISH_P2RANK_CHEMCOMP_CACHE_PATH=/absolute/cache TAFFISH_CONTAINER_BACKEND=docker taf-p2rank ...` | Same with `podman` | Same with `apptainer` | `src/main.taf` emits an actual read-write bind to `/p2rank-cache`; the path must already exist and be writable. Docker runs as the invoking host UID/GID so cache files remain user-owned. |
+| `linux/amd64` image | Native on amd64; app-encoded emulation on arm64 | Native on amd64; app-encoded emulation on arm64 | Native amd64 host required | Fpocket is the architecture-limiting component. Use Docker or Podman emulation on an arm64 host. |
+| Writable executable temporary space | Standard container `/tmp` | Standard container `/tmp` | Standard SIF `/tmp` | Required for the chemcomp working copy and Java zstd native extraction; a site `noexec` policy on `/tmp` is incompatible. |
+
+The Docker/Podman `--platform linux/amd64` requirement is encoded in
+`src/main.taf`; users should not repeat it in global run arguments. Docker also
+runs the container process as the invoking host UID/GID to avoid root-owned
+files in persistent output and cache binds.
+
+### Command Mode
+
+Automatic command mode remains available for packaged executables, so a
+non-option first token is interpreted as an executable name. Use the explicit
+upstream executable for P2Rank subcommands, for example
+`taf-p2rank prank predict ...`; bare `taf-p2rank predict ...` would look for a
+separate executable named `predict` and is not a supported invocation.
+
+Use `taf-p2rank -- -v` for an option-leading argument to the default command.
+Use `taf-p2rank prank help` for explicit upstream help. The `--` separator
+does not turn a P2Rank subcommand into a wrapper option.
+
+### TAFFISH help
+
+```sh
+taf-p2rank-v2.5.1-r3 --help
+```
+
+See [this release on TAFFISH Hub](https://taffish.github.io/en/apps/p2rank/2.5.1-r3/) for the original help and, where available, structured guides, parameters and command previews.
+
+## Inputs and Outputs
+
+### Inputs
+
+| Input | Meaning | Notes |
+| --- | --- | --- |
+| PDB/mmCIF/BCIF structure | Protein structure for prediction | `.gz` and `.zst` compressed inputs are supported upstream. |
+| P2Rank dataset file | List of structures or prediction/protein pairs | See the upstream dataset-file-format manual. |
+| Fpocket predictions | Existing pockets for rescoring | `fpocket-rescore` can create them with the bundled helper. |
+| Custom config | P2Rank parameter overrides | Pass a file with `-c path/to/config.groovy`. |
+
+### Output Notes
+
+Prediction writes `*_predictions.csv` and `*_residues.csv`. Rescoring
+writes `*_rescored.csv` and prediction-compatible pocket tables. Unless
+`-visualizations 0` is used, P2Rank also writes visualization scripts and SAS
+point data.
+
+P2Rank writes to the `-o` directory. Keep that directory in the wrapper's
+bound working directory so the result persists on the host.
+
+## Technical Details
+
+Release: [v2.5.1-r3](https://github.com/taffish/p2rank/tree/v2.5.1-r3) · [Package manifest](https://github.com/taffish/p2rank/blob/251e6f7d2dd3fa40b61346caf75e8112fea5263d/taffish.toml) · Image: `ghcr.io/taffish/p2rank:2.5.1-r3`
+
+<details>
+<summary>Package overview</summary>
+
+`p2rank` packages P2Rank for TAFFISH.
+
+Package identity:
+
+- name: `p2rank`
+- command: `taf-p2rank`
+- kind: `tool`
+- version: `2.5.1-r3`
+- license: Apache-2.0
+- upstream: <https://github.com/rdk/p2rank>
+
+</details>
+
+<details>
+<summary>What This App Packages</summary>
+
+P2Rank is a command-line program for predicting protein ligand-binding sites
+from PDB, mmCIF, BinaryCIF, and compressed structure files. The default
+upstream command is `prank`.
+
+The image contains the upstream P2Rank 2.5.1 binary release, OpenJDK 17, all
+models and configuration profiles shipped in that release, and Fpocket 4.2.3
+for the upstream `prank fpocket-rescore` workflow.
+
+</details>
+
+<details>
+<summary>Same-Upstream Backend Repair</summary>
+
+Release `2.5.1-r3` is a same-upstream successor to the immutable
+`2.5.1-r2` release. Release r2 fixed the original read-only-SIF failure: in
+the r1 image, BioJava rejected
+`/opt/p2rank/cache` because the image root was not writable, silently changed
+its cache root to `/tmp`, and then tried to download common chemical
+components. The old prediction smoke also lacked fail-fast shell semantics, so
+a missing output could be hidden by its final cleanup command.
+
+The container launcher copies the 56 reduced BioJava definitions from the
+read-only image into a unique writable directory under `/tmp`, sets both the
+environment variables and Java system properties to that directory, and then
+executes the unmodified upstream launcher. The smoke paths now preserve command
+status, assert non-empty outputs, reject download errors, and replay bounded
+logs on failure.
+
+Release r3 replaces r2's invalid-cache sentinel with a host-side wrapper
+preflight. An explicit cache path is checked, physically resolved, and rejected
+with exit 64 before Docker, Podman, or Apptainer starts; valid paths retain the
+same narrow read-write bind and normal execution behavior.
+
+</details>
+
+<details>
+<summary>Scope</summary>
+
+This app supports:
+
+- `prank predict` on individual structures and P2Rank dataset files.
+- `prank rescore`, `fpocket-rescore`, `eval-predict`, and
+  `eval-rescore`.
+- The upstream `default`, `alphafold`, `default_rescore`,
+  `rescore_2024`, and conservation-oriented profiles.
+- Optional persistence of BioJava's on-demand chemical-component cache through
+  an app-managed host bind.
+
+This app does not:
+
+- Package a desktop viewer. PyMOL and ChimeraX are optional upstream viewers
+  for generated `.pml` and `.cxc` scripts.
+- Package PrankWeb; that is a separate companion web service.
+- Package P2Rank's source-training environment or provide a general interface
+  for project-specific trained models.
+- Replace the dedicated full `taf-fpocket` app.
+
+</details>
+
+<details>
+<summary>Container Contents</summary>
+
+- `prank`: app launcher followed by the unmodified P2Rank 2.5.1 launcher.
+- `fpocket`: Fpocket 4.2.3 helper for `prank fpocket-rescore`.
+- `java`: OpenJDK 17 runtime.
+- `/opt/p2rank/models`: six upstream model directories plus score transforms.
+- `/opt/p2rank/config`: upstream configuration profiles.
+- `/opt/p2rank/cache/chemcomp`: 56 read-only reduced BioJava definitions.
+- `taffish-p2rank-smoke`: packaging smoke helper used by the Index contract.
+
+</details>
+
+<details>
+<summary>GUI and Companion Boundary</summary>
 
 Official P2Rank documents optional PyMOL and ChimeraX viewers and the separate
 PrankWeb companion. This app generates the upstream visualization scripts but
@@ -209,7 +275,10 @@ helper. The GUI/service rules are therefore not part of this CLI release's
 runtime surface; open generated scripts in a separately installed viewer, or
 use PrankWeb independently.
 
-## Boundaries
+</details>
+
+<details>
+<summary>Boundaries</summary>
 
 The bundled Fpocket binary exists to satisfy P2Rank's documented
 `fpocket-rescore` subprocess. Use `taf-fpocket` for the full Fpocket suite.
@@ -218,21 +287,10 @@ The image is declared only for `linux/amd64`. Docker and Podman arm64 hosts
 can use the app-encoded amd64 emulation. Apptainer does not provide that
 emulation contract, so an arm64 Apptainer host should use Docker/Podman instead.
 
-## Troubleshooting
+</details>
 
-- `PDB_CACHE_DIR is not a writable directory`: use the app-specific
-  `TAFFISH_P2RANK_CHEMCOMP_CACHE_PATH` host variable and an existing writable
-  directory; do not point Java directly at the read-only image cache.
-- `Could not download ... chemcomp`: normal common-residue parsing should not
-  emit this. For an uncommon ligand, allow network for one run with a persistent
-  cache, or preserve the required definition before an offline run.
-- Native library extraction failure under `/tmp`: remove a site `noexec`
-  policy for this container or provide a backend configuration with writable,
-  executable container temporary space.
-- On arm64, use Docker or Podman so the app-encoded amd64 platform emulation is
-  applied.
-
-## Testing
+<details>
+<summary>Testing</summary>
 
 Candidate image identity:
 
@@ -274,7 +332,27 @@ The smoke covers release identity, help, Fpocket linkage, offline prediction,
 prediction outputs, and `fpocket-rescore`. It does not replace scientific
 validation on production structures.
 
+</details>
+
+## Troubleshooting
+
+- `PDB_CACHE_DIR is not a writable directory`: use the app-specific
+  `TAFFISH_P2RANK_CHEMCOMP_CACHE_PATH` host variable and an existing writable
+  directory; do not point Java directly at the read-only image cache.
+- `Could not download ... chemcomp`: normal common-residue parsing should not
+  emit this. For an uncommon ligand, allow network for one run with a persistent
+  cache, or preserve the required definition before an offline run.
+- Native library extraction failure under `/tmp`: remove a site `noexec`
+  policy for this container or provide a backend configuration with writable,
+  executable container temporary space.
+- On arm64, use Docker or Podman so the app-encoded amd64 platform emulation is
+  applied.
+
 ## License and Citation
+
+TAFFISH packaging: `Apache-2.0`.
+
+Upstream license information: MIT.
 
 TAFFISH app packaging: Apache-2.0.
 
@@ -289,3 +367,7 @@ Cheminformatics. 2018;10:39. <https://doi.org/10.1186/s13321-018-0285-8>
 
 When using `fpocket-rescore`, also cite Fpocket according to its upstream
 guidance.
+
+### Citing TAFFISH
+
+Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
