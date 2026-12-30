@@ -8,6 +8,10 @@ P2Rank predicts and ranks potential ligand-binding sites in protein structures.
 
 **[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+P2Rank 2.5.1 includes `prank`, six model directories and `fpocket` for rescoring. The bundled chemical-component definitions support offline use. Desktop viewers such as PyMOL and ChimeraX are separate. BioJava may download additional definitions for uncommon inputs when network access is available.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
