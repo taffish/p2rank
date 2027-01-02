@@ -2,9 +2,14 @@
 
 P2Rank predicts and ranks potential ligand-binding sites in protein structures.
 
-> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
+P2Rank is developed by the [P2Rank project](https://github.com/rdk/p2rank). [TAFFISH](https://taffish.com) maintains this package and its container images.
 
-**TAFFISH Tool** · `p2rank` · `2.5.1-r3` · [Upstream](https://github.com/rdk/p2rank) · [TAFFISH Hub](https://taffish.github.io/en/apps/p2rank/2.5.1-r3/)
+> If you find TAFFISH useful in your research, please [cite our paper](https://doi.org/10.1093/bioinformatics/btag825).
+
+**TAFFISH Tool** · `p2rank` · `2.5.1-r3`
+
+📖 **Documentation** — Find installation instructions and package help on [TAFFISH Hub](https://taffish.github.io/en/apps/p2rank/2.5.1-r3/).\
+📦 **Container images** — Available on [Docker Hub](https://hub.docker.com/r/taffish/p2rank) and [GHCR](https://github.com/taffish/p2rank/pkgs/container/p2rank).
 
 **[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
